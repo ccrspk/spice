@@ -111,7 +111,7 @@ async function link(d){setP("Connecting");const g=await d.gatt.connect(),ss=awai
 async function escJob(b,w,h){if(!dev.gatt.connected)throw new Error("Connection lost");const wb=w/8,ws=async a=>{for(let o=0;o<a.length;o+=100){const s=a.slice(o,o+100);if(ch.properties.writeWithoutResponse)await ch.writeValueWithoutResponse(s);else await ch.writeValue(s);await sleep(10)}};
  await ws(new Uint8Array([0x1B,0x40]));for(let y=0;y<h;y+=240){const k=Math.min(240,h-y);await ws(new Uint8Array([0x1D,0x76,0x30,0,wb&255,wb>>8,k&255,k>>8,...b.subarray(y*wb,(y+k)*wb)]))}
  await ws(new Uint8Array(S.cut===false?[0x1B,0x64,4]:[0x1D,0x56,0x42,0]))}
-async function connect(){if(!navigator.bluetooth){setP("Printer Error","This browser has no Bluetooth access. Open the app in Bluefy (see README).");return}
+async function connect(){if(!navigator.bluetooth){setP("Printer Error","Safari and the Claude app can’t use Bluetooth. Host this page at your own web address and open it in the Bluefy browser.");return}
  try{if(!dev){dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,...EXTRA]});dev.addEventListener("gattserverdisconnected",()=>{ch=null;if(pst!=="Not Connected")setP("Connection Lost","Printer disconnected")})}
   await link(dev)}catch(e){if(e.name==="NotFoundError"){setP("Not Connected");return}setP(dev?"Connection Lost":"Printer Error",e.message)}}
 function disconnect(){try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch(e){}ch=null;dev=null;setP("Not Connected")}
@@ -139,7 +139,7 @@ function voiceMatch(alts){let all=[];const seen={};
  if(all.length&&all[0].s>=1&&(all.length<2||all[0].s-all[1].s>.005)){item=all[0].f;lvl=null;cat=item.cat;go("spice")}
  else if(all.length){cands=all.slice(0,5).map(x=>x.f);v="items";cat=null;q="";render()}
  else{toast("Didn’t recognise “"+heard+"”. Try again or tap a category.")}}
-function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){toast("Voice isn’t available in this browser. Use Safari (not Bluefy) for voice.");return}
+function listen(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){toast("Voice button isn’t available here. Tap the voice box and use the keyboard’s 🎤 instead.");return}
  if(listening)return;const r=new R();r.lang=S.vl||"en-US";r.maxAlternatives=5;r.interimResults=false;listening=true;render();
  r.onresult=e=>voiceMatch([...e.results[0]].map(a=>a.transcript));
  r.onerror=e=>toast("Voice error: "+e.error);
@@ -156,7 +156,7 @@ function listHtml(){const t=norm(q);let L=cands||S.foods.filter(f=>cat==="all"||
  return L.length?L.map(itemBtn).join(""):`<p class="mut">No items found.</p>`}
 function render(){const a=$("#app");let h="";
  if(v==="home"){h=`<div class="top"><img src="${logoSrc()}" alt="Masala Master"><h1 class="grow">Kitchen Label Printer</h1><button data-a="mng" aria-label="Manage">⚙︎</button></div>${printerBar()}
- <div class="grid">${S.cats.map(c=>`<button class="cat" data-a="cat" data-id="${c.id}">${esc(c.name)}</button>`).join("")}<button class="cat" data-a="cat" data-id="all">All items</button></div>${micBtn()}`}
+ <div class="grid">${S.cats.map(c=>`<button class="cat" data-a="cat" data-id="${c.id}">${esc(c.name)}</button>`).join("")}<button class="cat" data-a="cat" data-id="all">All items</button></div>${micBtn()}<input id="vq" placeholder="🎤 Tap here, then press the mic on the keyboard and say the dish" autocomplete="off" style="margin-top:10px">`}
  else if(v==="items"){const c=S.cats.find(c=>c.id===cat);h=`<div class="row"><button data-a="home">← Back</button><h1 class="grow">${cands?"Did you mean…":esc(c?c.name:"All items")}</h1></div>
  ${heard&&cands?`<div class="heard">Heard: “${esc(heard)}”</div>`:""}${cands?"":`<input id="q" type="search" placeholder="Search…" value="${esc(q)}" autocomplete="off"><div style="height:10px"></div>`}<div id="list">${listHtml()}</div>${micBtn()}`}
  else if(v==="spice"){h=`<div class="row"><button data-a="${cands?"items":"back"}">← Back</button><h1 class="grow">${esc(item.ja)}</h1></div>${heard?`<div class="heard">Heard: “${esc(heard)}” → ${esc(item.en)}</div>`:""}
@@ -199,7 +199,8 @@ const A={
  exp(){exp=JSON.stringify(S);render()},
  imp(){try{const j=JSON.parse($("#js").value);if(!Array.isArray(j.cats)||!Array.isArray(j.foods))throw 0;S={vl:"en-US",logo:null,...j};save();LI.src=logoSrc();exp="";render();toast("Restored")}catch(e){toast("That isn’t a valid backup")}}};
 $("#app").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled&&A[b.dataset.a])A[b.dataset.a](b.dataset)});
-$("#app").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
+$("#app").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="vq")voiceMatch([e.target.value])});
+$("#app").addEventListener("input",e=>{if(e.target.id==="vq"){clearTimeout(window.vt);const t=e.target.value;window.vt=setTimeout(()=>t.trim()&&voiceMatch([t]),1200)}if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
 $("#app").addEventListener("change",e=>{if(e.target.id==="cut"){S.cut=e.target.checked;save();return}if(e.target.id==="pm"){S.pm=e.target.value;save();disconnect();return}if(e.target.id!=="lf"||!e.target.files[0])return;const im=new Image();im.onload=()=>{const r=Math.min(1,260/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*r;c.height=im.height*r;
  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.logo=c.toDataURL("image/png");LI.src=S.logo;save();render()};im.src=URL.createObjectURL(e.target.files[0])});
 render();
