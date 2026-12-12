@@ -107,14 +107,17 @@ async function link(d){setP("Connecting");const g=await d.gatt.connect(),ss=awai
  if(m==="niim"&&!n)throw new Error("This printer is not a NIIMBOT");
  if(n&&!th){kind="niim";const cs=await n.getCharacteristics();ch=cs.find(c=>c.properties.notify&&(c.properties.writeWithoutResponse||c.properties.write))||cs[0];await ch.startNotifications();ch.addEventListener("characteristicvaluechanged",onN)}
  else{kind="esc";for(const x of ss){const w=(await x.getCharacteristics()).find(c=>c.properties.writeWithoutResponse||c.properties.write);if(w){ch=w;break}}if(!ch)throw new Error("No printable channel found. This printer may use Classic Bluetooth, which browsers can’t use.")}
- setP("Connected",kind==="niim"?"NIIMBOT label printer":"Thermal printer (ESC/POS)")}
+ setP("Connected",kind==="niim"?"NIIMBOT label printer":"Thermal printer (ESC/POS)");try{S.dev={id:d.id,name:d.name};save()}catch(e){}}
+function attach(d){d.addEventListener("gattserverdisconnected",()=>{ch=null;if(pst!=="Not Connected")setP("Connection Lost","Printer disconnected")})}
+async function autoConnect(){if(!S.dev||dev)return;if(!navigator.bluetooth||!navigator.bluetooth.getDevices){if(navigator.bluetooth)setP("Not Connected","Tap Connect Printer (this browser can’t reconnect by itself)");return}
+ try{const ds=await navigator.bluetooth.getDevices(),d=ds.find(x=>x.id===S.dev.id);if(!d)return;dev=d;attach(d);await link(d)}catch(e){dev=null;setP("Not Connected","Tap Connect Printer")}}
 async function escJob(b,w,h){if(!dev.gatt.connected)throw new Error("Connection lost");const wb=w/8,ws=async a=>{for(let o=0;o<a.length;o+=100){const s=a.slice(o,o+100);if(ch.properties.writeWithoutResponse)await ch.writeValueWithoutResponse(s);else await ch.writeValue(s);await sleep(10)}};
  await ws(new Uint8Array([0x1B,0x40]));for(let y=0;y<h;y+=240){const k=Math.min(240,h-y);await ws(new Uint8Array([0x1D,0x76,0x30,0,wb&255,wb>>8,k&255,k>>8,...b.subarray(y*wb,(y+k)*wb)]))}
  await ws(new Uint8Array(S.cut===false?[0x1B,0x64,4]:[0x1D,0x56,0x42,0]))}
 async function connect(){if(!navigator.bluetooth){setP("Printer Error","Safari and the Claude app can’t use Bluetooth. Host this page at your own web address and open it in the Bluefy browser.");return}
- try{if(!dev){dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,...EXTRA]});dev.addEventListener("gattserverdisconnected",()=>{ch=null;if(pst!=="Not Connected")setP("Connection Lost","Printer disconnected")})}
+ try{if(!dev){dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC,...EXTRA]});attach(dev)}
   await link(dev)}catch(e){if(e.name==="NotFoundError"){setP("Not Connected");return}setP(dev?"Connection Lost":"Printer Error",e.message)}}
-function disconnect(){try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch(e){}ch=null;dev=null;setP("Not Connected")}
+function disconnect(){try{dev&&dev.gatt.connected&&dev.gatt.disconnect()}catch(e){}ch=null;dev=null;S.dev=null;save();setP("Not Connected")}
 async function job(bits){await tx(0x21,[3]);await tx(0x23,[1]);await tx(0x01,[1]);await tx(0x03,[1]);await tx(0x13,[0,240,1,128]);await tx(0x15,[0,1]);
  const pop=b=>{let c=0;for(;b;b&=b-1)c++;return c};
  for(let y=0;y<240;y++){const r=bits.subarray(y*48,y*48+48),c=[0,0,0];r.forEach((b,i)=>c[i/16|0]+=pop(b));await tx(0x85,[y>>8,y&255,...c,1,...r],false)}
@@ -155,10 +158,10 @@ const itemBtn=f=>`<button class="item" data-a="pick" data-id="${f.id}"><b>${esc(
 function listHtml(){const t=norm(q);let L=cands||S.foods.filter(f=>cat==="all"||f.cat===cat);if(t&&!cands)L=L.filter(f=>norm(f.en).includes(t)||f.ja.includes(q.trim()));
  return L.length?L.map(itemBtn).join(""):`<p class="mut">No items found.</p>`}
 function render(){const a=$("#app");let h="";
- if(v==="home"){h=`<div class="top"><img src="${logoSrc()}" alt="Masala Master"><h1 class="grow">Kitchen Label Printer</h1><button data-a="mng" aria-label="Manage">⚙︎</button></div>${printerBar()}
- <div class="grid">${S.cats.map(c=>`<button class="cat" data-a="cat" data-id="${c.id}">${esc(c.name)}</button>`).join("")}<button class="cat" data-a="cat" data-id="all">All items</button></div>${micBtn()}<input id="vq" placeholder="🎤 Tap here, then press the mic on the keyboard and say the dish" autocomplete="off" style="margin-top:10px">`}
+ if(v==="home"){h=`<div class="top"><img src="${logoSrc()}" alt="Masala Master"><h1 class="grow">Kitchen Label Printer</h1><button data-a="mng" aria-label="Manage">⚙︎</button></div>${printerBar()}<input id="vq" placeholder="🎤 Tap here, then tap the keyboard mic and say the dish" autocomplete="off" style="font-size:20px;padding:18px;margin-bottom:12px">
+ <div class="grid">${S.cats.map(c=>`<button class="cat" data-a="cat" data-id="${c.id}">${esc(c.name)}</button>`).join("")}<button class="cat" data-a="cat" data-id="all">All items</button></div>`}
  else if(v==="items"){const c=S.cats.find(c=>c.id===cat);h=`<div class="row"><button data-a="home">← Back</button><h1 class="grow">${cands?"Did you mean…":esc(c?c.name:"All items")}</h1></div>
- ${heard&&cands?`<div class="heard">Heard: “${esc(heard)}”</div>`:""}${cands?"":`<input id="q" type="search" placeholder="Search…" value="${esc(q)}" autocomplete="off"><div style="height:10px"></div>`}<div id="list">${listHtml()}</div>${micBtn()}`}
+ ${heard&&cands?`<div class="heard">Heard: “${esc(heard)}”</div>`:""}${cands?"":`<input id="q" type="search" placeholder="Search…" value="${esc(q)}" autocomplete="off"><div style="height:10px"></div>`}<div id="list">${listHtml()}</div>`}
  else if(v==="spice"){h=`<div class="row"><button data-a="${cands?"items":"back"}">← Back</button><h1 class="grow">${esc(item.ja)}</h1></div>${heard?`<div class="heard">Heard: “${esc(heard)}” → ${esc(item.en)}</div>`:""}
  <div class="mut">${esc(item.en)} · tap the spice level</div><div class="spice">${Array.from({length:15},(_,i)=>`<button data-a="lvl" data-id="${i+1}" class="${lvl===i+1?"sel":""}">${i+1}</button>`).join("")}</div>
  ${lvl?`<canvas id="cv" width="384" height="240"></canvas><div style="height:12px"></div>`:""}
@@ -203,5 +206,5 @@ $("#app").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="vq")
 $("#app").addEventListener("input",e=>{if(e.target.id==="vq"){clearTimeout(window.vt);const t=e.target.value;window.vt=setTimeout(()=>t.trim()&&voiceMatch([t]),1200)}if(e.target.id==="q"){q=e.target.value;$("#list").innerHTML=listHtml()}});
 $("#app").addEventListener("change",e=>{if(e.target.id==="cut"){S.cut=e.target.checked;save();return}if(e.target.id==="pm"){S.pm=e.target.value;save();disconnect();return}if(e.target.id!=="lf"||!e.target.files[0])return;const im=new Image();im.onload=()=>{const r=Math.min(1,260/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*r;c.height=im.height*r;
  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.logo=c.toDataURL("image/png");LI.src=S.logo;save();render()};im.src=URL.createObjectURL(e.target.files[0])});
-render();
+render();autoConnect();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.dev&&!/^(Connected|Printing|Connecting)$/.test(pst))dev?connect():autoConnect()});
 </script></body></html>
