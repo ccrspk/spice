@@ -124,7 +124,7 @@ async function job(bits){await tx(0x21,[3]);await tx(0x23,[1]);await tx(0x01,[1]
  await tx(0xE3,[1]);let ok=false;for(let i=0;i<50&&!ok;i++){const r=await tx(0xA3,[1]);if(r&&r.length>=2&&((r[0]<<8)|r[1])>=1)ok=true;else await sleep(300)}
  if(!ok)throw new Error("Printer did not finish the label");await tx(0xF3,[1])}
 async function doPrint(){if(pst==="Printing")return;if(pst!=="Connected"&&pst!=="Print Successful"){toast("Connect the printer first");return}
- setP("Printing");try{const c=document.createElement("canvas");if(kind==="esc"){const W={t58:384,t80:576,t88:640}[S.pm]||384;drawWide(c,item,lvl,W);const t=trim(c);await escJob(bitmap(t),W,t.height);setP("Print Successful","Sent to printer. This type gives no confirmation, check the paper.")}else{draw(c,item,lvl);await job(bitmap(c));setP("Print Successful")}setTimeout(()=>pst==="Print Successful"&&setP("Connected"),2500)}
+ setP("Printing");try{const c=document.createElement("canvas");if(kind==="esc"){const W={t58:384,t80:576,t88:640}[S.pm]||384;drawWide(c,item,lvl,W);const t=trim(c);await escJob(bitmap(t),W,t.height);setP("Print Successful","Sent to printer. This type gives no confirmation, check the paper.")}else{draw(c,item,lvl);await job(bitmap(c));setP("Print Successful")}setTimeout(()=>pst==="Print Successful"&&setP("Connected"),2500);toast("Printed ✓ "+item.en);setTimeout(()=>{if(v==="spice"&&pst!=="Printing")A.home()},1000)}
  catch(e){const lost=!dev||!dev.gatt.connected;setP(lost?"Connection Lost":"Printer Error",e.message);try{await tx(0xF3,[1])}catch(_){}}}
 async function shareImg(){const c=document.createElement("canvas");draw(c,item,lvl);c.toBlob(async b=>{const f=new File([b],"label.png",{type:"image/png"});
  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast("Sharing not supported here")}catch(e){}})}
@@ -208,3 +208,4 @@ $("#app").addEventListener("change",e=>{if(e.target.id==="cut"){S.cut=e.target.c
  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);S.logo=c.toDataURL("image/png");LI.src=S.logo;save();render()};im.src=URL.createObjectURL(e.target.files[0])});
 render();autoConnect();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.dev&&!/^(Connected|Printing|Connecting)$/.test(pst))dev?connect():autoConnect()});
 </script></body></html>
+
